@@ -244,6 +244,34 @@ async def dream_hook(request):
 
 
 # =============================================================
+# /feel-hook endpoint: Dedicated hook for Feel retrieval
+# Feel 专用挂载点 — SessionStart 序列第三步
+# 返回最新的 feel 桶供 Claude 在对话开始时读取自身历史感受
+# =============================================================
+@mcp.custom_route("/feel-hook", methods=["GET"])
+async def feel_hook(request):
+    from starlette.responses import PlainTextResponse
+    try:
+        all_buckets = await bucket_mgr.list_all(include_archive=False)
+        feels = [b for b in all_buckets if b["metadata"].get("type") == "feel"]
+        feels.sort(key=lambda b: b["metadata"].get("created", ""), reverse=True)
+        recent_feels = feels[:10]
+
+        if not recent_feels:
+            return PlainTextResponse("")
+
+        parts = []
+        for f in recent_feels:
+            created = f["metadata"].get("created", "")
+            parts.append(f"[{created}]\n{strip_wikilinks(f['content'][:300])}")
+
+        return PlainTextResponse("[Ombre Brain - Feel]\n" + "\n---\n".join(parts))
+    except Exception as e:
+        logger.warning(f"Feel hook failed: {e}")
+        return PlainTextResponse("")
+
+
+# =============================================================
 # Internal helper: merge-or-create
 # 内部辅助：检查是否可合并，可以则合并，否则新建
 # Shared by hold and grow to avoid duplicate logic
@@ -3913,7 +3941,7 @@ if __name__ == "__main__":
                 sensitive = (
                     path.startswith("/api")
                     or path.startswith("/mcp")
-                    or path in ("/breath-hook", "/dream-hook")
+                    or path in ("/breath-hook", "/dream-hook", "/feel-hook")
                 )
                 # 非敏感: 预检 OPTIONS / 已知静态页放行 (default-deny: 未知路由仍要门)
                 if not sensitive and (request.method == "OPTIONS" or _is_public_path(path)):

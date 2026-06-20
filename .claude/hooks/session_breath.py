@@ -36,6 +36,9 @@ def main():
     # --- Step 2: Dream — digest recent memories ---
     _call_endpoint(base_url, "/dream-hook")
 
+    # --- Step 3: Feel — surface recent emotional impressions ---
+    _call_endpoint(base_url, "/feel-hook")
+
 
 def _call_endpoint(base_url, path):
     headers = {"Accept": "text/plain"}
